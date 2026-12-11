@@ -1,15 +1,15 @@
 import uvicorn
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, PlainTextResponse
 
 # 서버 하나를 대표하는 앱 객체
 app = FastAPI()
 
 
-# GET /hello 요청이 오면 이 함수가 응답한다
+# GET /hello?name=몽일 요청에 이름을 넣어 인사한다
 @app.get("/hello")
-def hello():
-    return {"message": "안녕하세요!!!!!!!!!!!! 하지호입니다."}
+def hello(name: str = "카피바라"):
+    return {"message": f"안녕하세요, {name}님"}
 
 
 # GET /notice 요청에 공지 글을 글자 그대로 돌려준다
@@ -40,6 +40,38 @@ def gohome3_image():
 @app.get("/tables/attendance")
 def attendance_table():
     return FileResponse("tables/attendance_rewards.csv", media_type="text/csv")
+
+
+# GET /add?number1=1&number2=2 요청에 두 수를 더해 돌려준다
+# 교안은 /add, 수업은 /calculate/add를 쓰므로 두 주소 다 받는다
+@app.get("/add")
+@app.get("/calculate/add")
+def add(number1: int, number2: int):
+    return {"result": number1 + number2}
+
+
+# GET /sub?number1=5&number2=2 요청에 앞의 수에서 뒤의 수를 빼 돌려준다
+@app.get("/sub")
+@app.get("/calculate/sub")
+def sub(number1: int, number2: int):
+    return {"result": number1 - number2}
+
+
+# GET /mul?number1=3&number2=4 요청에 두 수를 곱해 돌려준다
+@app.get("/mul")
+@app.get("/calculate/mul")
+def mul(number1: int, number2: int):
+    return {"result": number1 * number2}
+
+
+# GET /div?number1=7&number2=2 요청에 앞의 수를 뒤의 수로 나눠 돌려준다
+@app.get("/div")
+@app.get("/calculate/div")
+def div(number1: int, number2: int):
+    # 0으로는 나눌 수 없으므로 400으로 답한다
+    if number2 == 0:
+        raise HTTPException(status_code=400, detail="0으로 나눌 수 없습니다.")
+    return {"result": number1 / number2}
 
 
 # 이 파일을 직접 실행하면 Uvicorn으로 서버를 켠다
