@@ -1,3 +1,5 @@
+import csv
+
 import uvicorn
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, PlainTextResponse
@@ -40,6 +42,21 @@ def gohome3_image():
 @app.get("/tables/attendance")
 def attendance_table():
     return FileResponse("tables/attendance_rewards.csv", media_type="text/csv")
+
+
+# 출석 보상표 CSV를 읽어 하루에 하나씩 딕셔너리로 만든다
+def read_rewards() -> list[dict]:
+    rewards = []
+    with open("tables/attendance_rewards.csv", encoding="utf-8") as file:
+        for row in csv.DictReader(file):
+            rewards.append({"day": int(row["day"]), "type": row["type"], "amount": int(row["amount"])})
+    return rewards
+
+
+# GET /tables/attendance_reward 요청에 출석 보상표 CSV를 JSON으로 바꿔 돌려준다
+@app.get("/tables/attendance_reward")
+def attendance_reward():
+    return read_rewards()
 
 
 # GET /add?number1=1&number2=2 요청에 두 수를 더해 돌려준다
