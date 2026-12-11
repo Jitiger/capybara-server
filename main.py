@@ -1,4 +1,5 @@
 import csv
+from datetime import datetime, timedelta, timezone
 
 import uvicorn
 from fastapi import FastAPI, HTTPException
@@ -89,6 +90,17 @@ def div(number1: int, number2: int):
     if number2 == 0:
         raise HTTPException(status_code=400, detail="0으로 나눌 수 없습니다.")
     return {"result": number1 / number2}
+
+
+# 한국 시간(UTC+9)
+KST = timezone(timedelta(hours=9))
+
+
+# GET /time 요청에 서버의 지금 시각을 돌려준다
+@app.get("/time")
+def server_time():
+    now = datetime.now(KST)
+    return {"now": now.isoformat(timespec="seconds")}
 
 
 # 이 파일을 직접 실행하면 Uvicorn으로 서버를 켠다
