@@ -9,6 +9,12 @@ from fastapi.responses import FileResponse, PlainTextResponse
 app = FastAPI()
 
 
+# GET / 요청에 서버가 살아 있다고 알린다
+@app.get("/")
+def root():
+    return "카피바라 서버"
+
+
 # GET /hello?name=몽일 요청에 이름을 넣어 인사한다
 @app.get("/hello")
 def hello(name: str = "카피바라"):
