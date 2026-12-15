@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 import uvicorn
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, PlainTextResponse
+from pydantic import BaseModel
 
 # 서버 하나를 대표하는 앱 객체
 app = FastAPI()
@@ -127,6 +128,37 @@ KST = timezone(timedelta(hours=9))
 def server_time():
     now = datetime.now(KST)
     return {"now": now.isoformat(timespec="seconds")}
+
+
+# 가입과 로그인 요청이 같이 쓰는 본문의 모양. 필드 이름이 JSON의 키가 된다
+class AccountRequest(BaseModel):
+    email: str
+    password: str
+
+
+# 가입한 계정을 담는 곳. 이메일이 키이고 비밀번호가 값이다
+accounts = {}
+
+
+# POST /auth/register 요청이 오면 본문의 계정을 저장한다
+@app.post("/auth/register")
+def register(body: AccountRequest):
+    # 이미 있는 이메일이면 400과 이유를 돌려준다
+    if body.email in accounts:
+        raise HTTPException(status_code=400, detail="이미 가입한 이메일입니다.")
+
+    accounts[body.email] = body.password
+    return {"result": True}
+
+
+# POST /auth/login 요청이 오면 저장해 둔 비밀번호와 견줘 본다
+@app.post("/auth/login")
+def login(body: AccountRequest):
+    # 없는 이메일이든 틀린 비밀번호든 같은 401로 돌려준다
+    if accounts.get(body.email) != body.password:
+        raise HTTPException(status_code=401, detail="이메일 또는 비밀번호가 올바르지 않습니다.")
+
+    return {"email": body.email}
 
 
 # 이 파일을 직접 실행하면 Uvicorn으로 8000번 문을 열고 서버를 켠다
