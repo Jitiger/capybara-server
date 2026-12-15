@@ -111,4 +111,4 @@ def server_time():
 
 # 이 파일을 직접 실행하면 Uvicorn으로 서버를 켠다
 if __name__ == "__main__":
-    uvicorn.run("main:app", reload=True, host="0.0.0.0")
+    uvicorn.run("src.main:app", reload=True, host="0.0.0.0")
