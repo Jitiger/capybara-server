@@ -1,4 +1,5 @@
 import csv
+import os.path
 from datetime import datetime, timedelta, timezone
 
 import uvicorn
@@ -27,6 +28,23 @@ def notice():
     return "오늘은 카피바라 온천 개장일입니다!"
 
 
+# GET /image/capybara 요청에 카피바라 그림 파일을 돌려준다
+@app.get("/image/capybara")
+def capybara():
+    return FileResponse("images/capybara.png")
+
+
+# 경로 매개변수: 경로를 변수로 받는다
+# GET /image/{name} 요청에 name과 같은 이름의 그림을 돌려준다
+@app.get("/image/{name}")
+def image(name: str):
+    """name에 따라 이미지를 제공합니다"""
+    if os.path.exists(f"images/{name}.png"):
+        return FileResponse(f"images/{name}.png")
+    else:
+        raise HTTPException(status_code=404, detail="그런 이미지는 없습니다.")
+
+
 # GET /images/gohome1 요청에 그림 파일을 돌려준다
 @app.get("/images/gohome1")
 def gohome1_image():
@@ -48,22 +66,23 @@ def gohome3_image():
 # GET /tables/attendance 요청에 출석 보상표 CSV 파일을 돌려준다
 @app.get("/tables/attendance")
 def attendance_table():
-    return FileResponse("tables/attendance_rewards.csv", media_type="text/csv")
+    return FileResponse("tables/AttendanceRewardTable.csv", media_type="text/csv")
 
 
 # 출석 보상표 CSV를 읽어 하루에 하나씩 딕셔너리로 만든다
 def read_rewards() -> list[dict]:
     rewards = []
-    with open("tables/attendance_rewards.csv", encoding="utf-8") as file:
+    with open("tables/AttendanceRewardTable.csv", encoding="utf-8") as file:
         for row in csv.DictReader(file):
             rewards.append({"day": int(row["day"]), "type": row["type"], "amount": int(row["amount"])})
     return rewards
 
 
 # GET /tables/attendance_reward 요청에 출석 보상표 CSV를 JSON으로 바꿔 돌려준다
+# JsonUtility는 맨 바깥이 목록인 JSON을 읽지 못하므로 rewards라는 이름을 붙여 보낸다
 @app.get("/tables/attendance_reward")
 def attendance_reward():
-    return read_rewards()
+    return {"rewards": read_rewards()}
 
 
 # GET /add?number1=1&number2=2 요청에 두 수를 더해 돌려준다
