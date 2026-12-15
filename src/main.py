@@ -1,5 +1,6 @@
 import csv
 import os.path
+import sys
 from datetime import datetime, timedelta, timezone
 
 import uvicorn
@@ -128,6 +129,9 @@ def server_time():
     return {"now": now.isoformat(timespec="seconds")}
 
 
-# 이 파일을 직접 실행하면 Uvicorn으로 서버를 켠다
+# 이 파일을 직접 실행하면 Uvicorn으로 8000번 문을 열고 서버를 켠다
 if __name__ == "__main__":
-    uvicorn.run("src.main:app", reload=True, host="0.0.0.0")
+    # python src/main.py로 켜면 src 폴더가 경로의 맨 앞에 와서 src 패키지를 찾지 못한다.
+    # 프로젝트 폴더를 경로에 넣어 "src.main:app"을 찾을 수 있게 한다
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    uvicorn.run("src.main:app", reload=True, host="0.0.0.0", port=8000)
