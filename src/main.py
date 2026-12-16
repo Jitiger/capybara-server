@@ -11,6 +11,56 @@ from pydantic import BaseModel
 # 서버 하나를 대표하는 앱 객체
 app = FastAPI()
 
+# 플레이어의 진행 데이터를 통째로 담는 곳
+player = {}
+
+
+# GET /player 요청에 저장해 둔 진행 데이터를 돌려준다. 저장한 적이 없으면 {}를 돌려준다
+@app.get("/player")
+def get_player():
+    return player
+
+
+# POST /player 요청이 오면 이전 내용을 비우고 본문의 진행 데이터로 통째로 바꾼다
+@app.post("/player")
+def save_player(player_data: dict):
+    player.clear()
+    player.update(player_data)
+    return player
+
+
+# 플레이어의 재화와 업그레이드 정보를 담는 곳
+currencies = {}
+upgrades = {}
+
+
+# GET /player/currency 요청에 저장해 둔 재화를 돌려준다
+@app.get("/player/currency")
+def get_currency():
+    return currencies
+
+
+# POST /player/currency 요청이 오면 본문의 재화로 통째로 바꾼다
+@app.post("/player/currency")
+def save_currency(currency_data: dict):
+    currencies.clear()
+    currencies.update(currency_data)
+    return currencies
+
+
+# GET /player/upgrade 요청에 저장해 둔 업그레이드를 돌려준다
+@app.get("/player/upgrade")
+def get_upgrade():
+    return upgrades
+
+
+# POST /player/upgrade 요청이 오면 본문의 업그레이드로 통째로 바꾼다
+@app.post("/player/upgrade")
+def save_upgrade(upgrade_data: dict):
+    upgrades.clear()
+    upgrades.update(upgrade_data)
+    return upgrades
+
 
 # GET / 요청에 서버가 살아 있다고 알린다
 @app.get("/")
