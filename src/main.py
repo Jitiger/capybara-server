@@ -4,29 +4,76 @@ import sys
 from datetime import datetime, timedelta, timezone
 
 import uvicorn
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.security import HTTPBearer
 from pydantic import BaseModel
+from supabase_auth.errors import AuthApiError
+
+from src.core.supabase import make_supabase_client
 
 # 서버 하나를 대표하는 앱 객체
 app = FastAPI()
 
-# 플레이어의 진행 데이터를 통째로 담는 곳
-player = {}
+# HTTP(S) Request에서 헤더에 있는 "Bearer"를 의미
+bearer_scheme = HTTPBearer()
 
 
-# GET /player 요청에 저장해 둔 진행 데이터를 돌려준다. 저장한 적이 없으면 {}를 돌려준다
+# 토큰을 검사해서 누구인지 알아내는 함수
+def get_current_user(credentials=Depends(bearer_scheme)):
+    # 요청 헤더에 토큰이 없으면 401 에러
+    if credentials is None:
+        raise HTTPException(status_code=401, detail="로그인이 필요합니다.")
+
+    # 수파베이스 연결
+    client = make_supabase_client()
+
+    # 클라이언트가 넘겨준 Bearer 토큰을 통해 수파베이스에게 누구인지 물어본다
+    try:
+        result = client.auth.get_user(credentials.credentials)
+    except AuthApiError:
+        raise HTTPException(status_code=401, detail="로그인이 필요합니다.")
+
+    # 있다면? 계정 ID를 반환
+    return {"user_id": result.user.id}
+
+
+# GET /player 요청에 그 계정이 저장해 둔 진행 데이터를 돌려준다. 저장한 적이 없으면 {}를 돌려준다
 @app.get("/player")
-def get_player():
-    return player
+def get_player(user=Depends(get_current_user)):
+    # 수파베이스 연결
+    client = make_supabase_client()
+
+    result = (
+        client.table("player_data")  # 해당 테이블에서
+        .select("data")  # 해당 컬럼의 데이터를 선택
+        .eq("user_id", user["user_id"])  # 유저 ID가 같은 것만
+        .execute()
+    )
+
+    # 아직 저장한 적이 없으면 빈 객체를 돌려준다
+    if not result.data:
+        return {}
+
+    return result.data[0]["data"]
 
 
-# POST /player 요청이 오면 이전 내용을 비우고 본문의 진행 데이터로 통째로 바꾼다
+# POST /player 요청이 오면 그 계정의 진행 데이터를 본문의 내용으로 통째로 바꾼다
 @app.post("/player")
-def save_player(player_data: dict):
-    player.clear()
-    player.update(player_data)
-    return player
+def save_player(player_data: dict, user=Depends(get_current_user)):
+    # 수파베이스 연결
+    client = make_supabase_client()
+
+    # upsert와 update의 차이점: 넘겨주지 않은 데이터는 null이 아니라 기존 것을 쓴다
+    client.table("player_data").upsert(
+        {
+            "user_id": user["user_id"],
+            "data": player_data,
+        },
+        on_conflict="user_id",
+    ).execute()
+
+    return player_data
 
 
 # 플레이어의 재화와 업그레이드 정보를 담는 곳
@@ -186,29 +233,34 @@ class AccountRequest(BaseModel):
     password: str
 
 
-# 가입한 계정을 담는 곳. 이메일이 키이고 비밀번호가 값이다
-accounts = {}
-
-
-# POST /auth/register 요청이 오면 본문의 계정을 저장한다
+# POST /auth/register 요청이 오면 Supabase Auth에 가입시킨다
 @app.post("/auth/register")
 def register(body: AccountRequest):
-    # 이미 있는 이메일이면 400과 이유를 돌려준다
-    if body.email in accounts:
-        raise HTTPException(status_code=400, detail="이미 가입한 이메일입니다.")
+    client = make_supabase_client()
 
-    accounts[body.email] = body.password
-    return {"result": True}
+    try:
+        result = client.auth.sign_up({"email": body.email, "password": body.password})
+    except AuthApiError as error:
+        # 중복된 계정이면 에러코드 400과 이유를 반환한다
+        if error.code == "user_already_exists":
+            raise HTTPException(status_code=400, detail="이미 가입한 이메일입니다.")
+        raise
+
+    return {"email": body.email, "access_token": result.session.access_token}
 
 
-# POST /auth/login 요청이 오면 저장해 둔 비밀번호와 견줘 본다
+# POST /auth/login 요청이 오면 Supabase Auth에 로그인하고 이메일과 토큰을 돌려준다
 @app.post("/auth/login")
 def login(body: AccountRequest):
-    # 없는 이메일이든 틀린 비밀번호든 같은 401로 돌려준다
-    if accounts.get(body.email) != body.password:
+    client = make_supabase_client()
+
+    try:
+        result = client.auth.sign_in_with_password({"email": body.email, "password": body.password})
+    except AuthApiError:
+        # 없거나 틀린 계정은 401로 반환한다
         raise HTTPException(status_code=401, detail="이메일 또는 비밀번호가 올바르지 않습니다.")
 
-    return {"email": body.email}
+    return {"email": body.email, "access_token": result.session.access_token}
 
 
 # 이 파일을 직접 실행하면 Uvicorn으로 8000번 문을 열고 서버를 켠다

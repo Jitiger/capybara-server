@@ -7,3 +7,6 @@
 # 파이썬이 만드는 캐시
 __pycache__/
 *.py[cod]
+
+# Supabase 키가 든 파일
+.env
