@@ -1,4 +1,3 @@
-import csv
 import os.path
 import sys
 from datetime import datetime, timedelta, timezone
@@ -162,26 +161,60 @@ def gohome3_image():
     return FileResponse("images/gohome3.jpg")
 
 
-# GET /tables/attendance 요청에 출석 보상표 CSV 파일을 돌려준다
+# GET /tables/attendance 요청에 Supabase의 출석 보상표를 CSV 글자로 만들어 돌려준다
+# 게임이 이 주소에서 CSV를 받아 읽으므로 머리글과 열 차례를 파일로 주던 때와 똑같이 맞춘다
 @app.get("/tables/attendance")
 def attendance_table():
-    return FileResponse("tables/AttendanceRewardTable.csv", media_type="text/csv")
+    # 수파베이스 연결
+    client = make_supabase_client()
+
+    result = (
+        client.table("attendance_rewards")  # 해당 테이블에서
+        .select("day,type,amount")  # 해당 컬럼의 데이터를 선택
+        .order("day")  # 1일차부터 차례로 정렬
+        .execute()
+    )
+
+    # 머리글 한 줄을 먼저 두고 보상을 한 줄씩 이어 붙인다
+    lines = ["day,type,amount"]
+    for reward in result.data:
+        lines.append(f"{reward['day']},{reward['type']},{reward['amount']}")
+
+    return PlainTextResponse("\n".join(lines) + "\n", media_type="text/csv")
 
 
-# 출석 보상표 CSV를 읽어 하루에 하나씩 딕셔너리로 만든다
-def read_rewards() -> list[dict]:
-    rewards = []
-    with open("tables/AttendanceRewardTable.csv", encoding="utf-8") as file:
-        for row in csv.DictReader(file):
-            rewards.append({"day": int(row["day"]), "type": row["type"], "amount": int(row["amount"])})
-    return rewards
-
-
-# GET /tables/attendance_reward 요청에 출석 보상표 CSV를 JSON으로 바꿔 돌려준다
+# GET /tables/attendance_reward 요청에 Supabase의 출석 보상표를 JSON으로 돌려준다
 # JsonUtility는 맨 바깥이 목록인 JSON을 읽지 못하므로 rewards라는 이름을 붙여 보낸다
 @app.get("/tables/attendance_reward")
 def attendance_reward():
-    return {"rewards": read_rewards()}
+    # 수파베이스 연결
+    client = make_supabase_client()
+
+    result = (
+        client.table("attendance_rewards")  # 해당 테이블에서
+        .select("day,type,amount")  # 해당 컬럼의 데이터를 선택
+        .order("day")  # 1일차부터 차례로 정렬
+        .execute()
+    )
+
+    return {"rewards": result.data}
+
+
+# GET /tables/upgrade_specs 요청에 Supabase의 업그레이드 스펙 표를 JSON으로 돌려준다
+# JsonUtility는 맨 바깥이 목록인 JSON을 읽지 못하므로 specs라는 이름을 붙여 보낸다
+@app.get("/tables/upgrade_specs")
+def upgrade_specs():
+    # 수파베이스 연결
+    client = make_supabase_client()
+
+    result = (
+        client.table("upgrade_specs")  # 해당 테이블에서
+        .select("type,display_name,description_format,cost_currency_type,base_cost,cost_growth_rate,effect_per_level,max_level")  # 해당 컬럼의 데이터를 선택
+        .execute()
+    )
+
+    # 게임은 type 글자로 업그레이드를 찾으므로 줄 순서는 정하지 않는다
+    return {"specs": result.data}
 
 
 # GET /add?number1=1&number2=2 요청에 두 수를 더해 돌려준다
